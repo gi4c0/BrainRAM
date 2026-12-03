@@ -1,0 +1,47 @@
+# Production stack: server + Postgres + Caddy (automatic TLS).
+# Configure via .env (see .env.example), then: docker compose up -d
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: brainram
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: brainram
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U brainram"]
+      interval: 5s
+      retries: 10
+
+  server:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://brainram:${POSTGRES_PASSWORD}@db/brainram
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      REGISTRATION_OPEN: ${REGISTRATION_OPEN:-false}
+      MAX_BLOB_BYTES: ${MAX_BLOB_BYTES:-104857600}
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - blobs:/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [server]
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+volumes:
+  pgdata:
+  blobs:
+  caddy_data:
