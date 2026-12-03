@@ -113,14 +113,21 @@ private fun Main(vm: AppViewModel, size: Size, modifier: Modifier) {
     val group = (view as? View.Group)?.let { v -> groups.firstOrNull { it.group.id == v.id } }
     val colors = colorsOf(groups)
 
+    // On the cover screen Settings is reached from the header, so it leads back to All.
+    val back: Pair<String, View>? = when {
+        group != null -> "Back to groups" to View.Groups
+        size == Size.Compact && view == View.Settings -> "Back" to View.All
+        else -> null
+    }
+
     Column(modifier) {
         // Header
         Row(
-            Modifier.fillMaxWidth().padding(start = if (group != null) 4.dp else edge + 4.dp, end = 8.dp, top = 16.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = if (back != null) 4.dp else edge + 4.dp, end = 8.dp, top = 16.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (group != null) IconButton(onClick = { vm.open(View.Groups) }) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to groups", tint = Br.inkMuted)
+            if (back != null) IconButton(onClick = { vm.open(back.second) }) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, back.first, tint = Br.inkMuted)
             }
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (group != null) Box(Modifier.size(10.dp).clip(CircleShape).background(colors[group.group.id] ?: Br.inkMuted))
@@ -147,7 +154,7 @@ private fun Main(vm: AppViewModel, size: Size, modifier: Modifier) {
         }
 
         // Cover screen: views as tabs. Main screen: group filters on All.
-        if (size == Size.Compact && view !is View.Group) {
+        if (size == Size.Compact && view !is View.Group && view != View.Settings) {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(start = edge, end = edge, top = 4.dp, bottom = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
