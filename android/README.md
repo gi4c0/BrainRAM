@@ -1,0 +1,51 @@
+# BrainRAM for Android
+
+Kotlin + Jetpack Compose client for the BrainRAM sync server (`../backend`). The
+local Room database is the UI's only data source; every write also queues an
+outbox op that syncs when signed in.
+
+## Build
+
+Needs JDK 17+ and an Android SDK with platform 37 (`local.properties` → `sdk.dir`).
+
+```sh
+./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:testDebugUnitTest    # unit tests
+```
+
+`WireContractTest` round-trips rows through a real server and is skipped unless
+`BRAINRAM_TEST_SERVER` is set (registration must be open):
+
+```sh
+BRAINRAM_TEST_SERVER=http://127.0.0.1:8080 ./gradlew :app:testDebugUnitTest
+```
+
+From the emulator the host's server is `http://10.0.2.2:8080` (cleartext is allowed
+only for `10.0.2.2` and `localhost`; real servers need HTTPS).
+
+## What's in it
+
+- Capture: composer with `#group` filing (first tag wins, groups created on
+  demand, case-insensitive) and `#` autocomplete; photos, camera and files.
+- Share target: text, links, images and files (single and multiple) land in the
+  Inbox with no UI. Hashtags in shared text are kept as text.
+- Views: All and Inbox (newest first), Group (manual order, long-press drag),
+  Groups (counts, rename, delete → items to Inbox), Done archive with restore.
+- Cards: group chip, link site/type/reading time, priority, sub-item progress,
+  image thumbnail. Double-tap marks done with a 5 s undo; done, move and delete
+  are also TalkBack custom actions.
+- Detail: text, link, attachments, group, priority, description, checklist.
+- Layouts: tabs on narrow screens (Fold cover), rail + feed (main screen
+  portrait), rail + list + detail split at the hinge (main screen landscape).
+- Sync: email/password sign-in, outbox push, paged pull with per-field HLC
+  last-writer-wins, rejected ops reverted to the server's values, blob upload
+  and lazy download, WebSocket nudge in the foreground, WorkManager when closed.
+  Signing out wipes local data.
+
+## Not built yet
+
+- Reminders, assignees and sharing (PRD M4/M5); pulled reminder rows are ignored.
+- P1 capture extras: inline `!`/`@tomorrow` syntax, group picker in the share sheet.
+- Search, filters, swipe actions, multi-select.
+- Geist fonts: platform sans and mono stand in.
+- Link preview images (cards show a link glyph).

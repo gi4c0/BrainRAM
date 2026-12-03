@@ -1,0 +1,113 @@
+package app.brainram.ui
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.brainram.Graph
+import app.brainram.data.GroupSummary
+import app.brainram.data.ItemCard
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** Which list is on screen. */
+sealed interface View {
+    data object All : View
+    data object Inbox : View
+    data class Group(val id: String) : View
+    data object Groups : View
+    data object Done : View
+    data object Settings : View
+}
+
+data class Undo(val message: String, val id: Long, val action: suspend () -> Unit)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AppViewModel(val graph: Graph) : ViewModel() {
+    private val repo = graph.repo
+
+    val view = MutableStateFlow<View>(View.All)
+    /** The item open in the detail screen or pane. */
+    val selected = MutableStateFlow<String?>(null)
+
+    val groups: StateFlow<List<GroupSummary>> =
+        repo.groups.live().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val inboxCount: StateFlow<Int> =
+        repo.items.inboxCount().stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    /** Cards of the current feed view; Groups and Settings show none. */
+    val feed: StateFlow<List<ItemCard>> = view.flatMapLatest { v -> feedOf(v) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private fun feedOf(v: View): Flow<List<ItemCard>> = when (v) {
+        View.All -> repo.items.all()
+        View.Inbox -> repo.items.inbox()
+        is View.Group -> repo.items.inGroup(v.id)
+        View.Done -> repo.items.done()
+        View.Groups, View.Settings -> kotlinx.coroutines.flow.flowOf(emptyList())
+    }
+
+    private val _undo = MutableStateFlow<Undo?>(null)
+    val undo: StateFlow<Undo?> = _undo.asStateFlow()
+    private var undoJob: Job? = null
+
+    fun open(v: View) {
+        view.value = v
+        selected.value = null
+    }
+
+    fun capture(text: String) = launch {
+        repo.capture(text, (view.value as? View.Group)?.id)
+    }
+
+    fun attach(uris: List<Uri>, caption: String) = launch {
+        if (uris.isNotEmpty()) repo.captureFiles(uris, caption, (view.value as? View.Group)?.id)
+    }
+
+    fun markDone(id: String) = launch {
+        repo.setDone(id, true)
+        if (selected.value == id) selected.value = null
+        offerUndo("Marked done") { repo.setDone(id, false) }
+    }
+
+    fun restore(id: String) = launch {
+        repo.setDone(id, false)
+        offerUndo("Restored") { repo.setDone(id, true) }
+    }
+
+    fun delete(id: String) = launch {
+        repo.setDeleted(id, true)
+        if (selected.value == id) selected.value = null
+        offerUndo("Deleted") { repo.setDeleted(id, false) }
+    }
+
+    fun reorder(id: String, beforeKey: String?, afterKey: String?) = launch { repo.reorder(id, beforeKey, afterKey) }
+
+    fun runUndo() {
+        val u = _undo.value ?: return
+        _undo.value = null
+        launch { u.action() }
+    }
+
+    fun dismissUndo() { _undo.value = null }
+
+    private fun offerUndo(message: String, action: suspend () -> Unit) {
+        val u = Undo(message, System.nanoTime(), action)
+        _undo.value = u
+        undoJob?.cancel()
+        undoJob = viewModelScope.launch {
+            delay(5_000)
+            if (_undo.value?.id == u.id) _undo.value = null
+        }
+    }
+
+    fun launch(block: suspend () -> Unit) { viewModelScope.launch { block() } }
+}
