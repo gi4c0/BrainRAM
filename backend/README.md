@@ -34,7 +34,12 @@ cp .env.example .env   # set DOMAIN, POSTGRES_PASSWORD, JWT_SECRET
 docker compose up -d
 ```
 
-Caddy terminates TLS for `DOMAIN`. Nightly backups: `deploy/backup.sh <dir>` from cron
+Caddy terminates TLS for `DOMAIN`.
+
+NixOS: `flake.nix` exports the package and `nixosModules.default` (`services.brainram`):
+a systemd service on the local Postgres (peer auth over the Unix socket). Set
+`environmentFile` to a file with `JWT_SECRET=…`; other env vars go in `settings`.
+`dataDir` must also be backed up. Nightly backups: `deploy/backup.sh <dir>` from cron
 (Postgres custom-format dump plus a tarball of the blob volume, 14 days kept).
 Restore: `docker compose exec -T db pg_restore -U brainram -d brainram --clean < db-….dump`,
 then untar the blob archive into the `blobs` volume.
