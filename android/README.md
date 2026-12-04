@@ -32,8 +32,9 @@ only for `10.0.2.2` and `localhost`; real servers need HTTPS).
 - Views: All and Inbox (newest first), Group (manual order, long-press drag),
   Groups (counts, rename, delete → items to Inbox), Done archive with restore.
 - Cards: group chip, link site/type/reading time, priority, sub-item progress,
-  image thumbnail. Double-tap marks done with a 5 s undo; done, move and delete
-  are also TalkBack custom actions.
+  image thumbnail. Double-tap marks done with a 5 s undo. Swipe left deletes,
+  swipe right opens a move-to-group sheet; both undo from the toast. Done, move
+  and delete are also TalkBack custom actions.
 - Detail: text, link, attachments, group, priority, description, checklist.
 - Layouts: tabs on narrow screens (Fold cover), rail + feed (main screen
   portrait), rail + list + detail split at the hinge (main screen landscape).
@@ -46,6 +47,6 @@ only for `10.0.2.2` and `localhost`; real servers need HTTPS).
 
 - Reminders, assignees and sharing (PRD M4/M5); pulled reminder rows are ignored.
 - P1 capture extras: inline `!`/`@tomorrow` syntax, group picker in the share sheet.
-- Search, filters, swipe actions, multi-select.
+- Search, filters, snooze, multi-select.
 - Geist fonts: platform sans and mono stand in.
 - Link preview images (cards show a link glyph).
