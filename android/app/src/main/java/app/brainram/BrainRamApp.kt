@@ -16,6 +16,7 @@ import app.brainram.sync.SyncScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 
 /** The app's object graph, built once per process. */
 class Graph(context: Context) {
@@ -39,8 +40,10 @@ class Graph(context: Context) {
     suspend fun signOutAndWipe(context: Context) {
         runCatching { api.logout() }
         session.signOut()
-        db.clearAllTables()
-        context.filesDir.resolve("blobs").deleteRecursively()
+        withContext(Dispatchers.IO) {
+            db.clearAllTables()
+            context.filesDir.resolve("blobs").deleteRecursively()
+        }
     }
 }
 

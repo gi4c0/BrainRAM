@@ -91,7 +91,7 @@ fun GroupsList(vm: AppViewModel, groups: List<GroupSummary>, modifier: Modifier,
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("Delete ${g.group.name}?") },
-            text = { Text("Its ${g.activeCount} items move to the Inbox; none of them are deleted.") },
+            text = { Text(if (g.activeCount == 1) "Its item moves to the Inbox; it isn't deleted." else "Its ${itemCount(g.activeCount)} move to the Inbox; none of them are deleted.") },
             confirmButton = {
                 TextButton(onClick = {
                     deleting = null

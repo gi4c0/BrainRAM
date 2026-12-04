@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.brainram.Graph
 import app.brainram.data.GroupSummary
 import app.brainram.data.ItemCard
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -28,7 +29,8 @@ sealed interface View {
     data object Settings : View
 }
 
-data class Undo(val message: String, val id: Long, val action: suspend () -> Unit)
+/** A toast above the composer: what happened, and the way back when there is one. */
+data class Undo(val message: String, val id: Long, val action: (suspend () -> Unit)?)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModel(val graph: Graph) : ViewModel() {
@@ -69,7 +71,16 @@ class AppViewModel(val graph: Graph) : ViewModel() {
     }
 
     fun attach(uris: List<Uri>, caption: String) = launch {
-        if (uris.isNotEmpty()) repo.captureFiles(uris, caption, (view.value as? View.Group)?.id)
+        if (uris.isEmpty()) return@launch
+        try {
+            repo.captureFiles(uris, caption, (view.value as? View.Group)?.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // An unreadable or vanished file: say so instead of crashing.
+            android.util.Log.w("BrainRAM", "attach failed", e)
+            offerUndo(if (uris.size == 1) "Couldn't attach that file" else "Couldn't attach those files", null)
+        }
     }
 
     fun markDone(id: String) = launch {
@@ -92,14 +103,14 @@ class AppViewModel(val graph: Graph) : ViewModel() {
     fun reorder(id: String, beforeKey: String?, afterKey: String?) = launch { repo.reorder(id, beforeKey, afterKey) }
 
     fun runUndo() {
-        val u = _undo.value ?: return
+        val action = _undo.value?.action ?: return
         _undo.value = null
-        launch { u.action() }
+        launch { action() }
     }
 
     fun dismissUndo() { _undo.value = null }
 
-    private fun offerUndo(message: String, action: suspend () -> Unit) {
+    private fun offerUndo(message: String, action: (suspend () -> Unit)?) {
         val u = Undo(message, System.nanoTime(), action)
         _undo.value = u
         undoJob?.cancel()

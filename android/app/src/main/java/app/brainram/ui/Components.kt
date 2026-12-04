@@ -159,3 +159,6 @@ fun CardThumb(imageHash: String?, kind: String, size: Dp) {
         Icon(icon, null, tint = Br.inkMuted)
     }
 }
+
+/** "1 item", "3 items". */
+fun itemCount(n: Int): String = if (n == 1) "1 item" else "$n items"

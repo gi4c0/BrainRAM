@@ -36,7 +36,7 @@ class BlobStore(root: File, private val resolver: ContentResolver) {
 
     /** Saves a blob fetched from the server; the hash is checked before it is kept. */
     fun save(expectedHash: String, input: InputStream): File {
-        val tmp = File.createTempFile("dl", null, dir)
+        val tmp = File.createTempFile("download", null, dir)
         val hash = input.use { copyHashing(it, tmp) }.first
         if (hash != expectedHash) {
             tmp.delete()
@@ -48,7 +48,7 @@ class BlobStore(root: File, private val resolver: ContentResolver) {
     }
 
     private fun store(input: InputStream, mime: String, name: String?): StoredBlob {
-        val tmp = File.createTempFile("in", null, dir)
+        val tmp = File.createTempFile("import", null, dir)
         val (hash, size) = input.use { copyHashing(it, tmp) }
         val dest = File(dir, hash)
         if (dest.exists()) tmp.delete() else if (!tmp.renameTo(dest)) error("cannot store blob")

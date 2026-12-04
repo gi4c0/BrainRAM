@@ -130,7 +130,7 @@ fun Composer(
                         } else {
                             Box(Modifier.size(8.dp).clip(CircleShape).background(s.color ?: Br.inkMuted))
                             Text("#${s.name}", style = Br.body, modifier = Modifier.weight(1f))
-                            Text("${s.count} items", style = Br.meta)
+                            Text(itemCount(s.count), style = Br.meta)
                         }
                     }
                 }

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragIndicator
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -87,6 +88,14 @@ fun FeedList(
         if (dragging == null) { order.clear(); order.addAll(cards) }
     }
     val shown = if (dragging != null) order else cards
+    // The list keeps its anchor on the old first card, so a new capture would land
+    // above the viewport. Scroll up to a card that was just captured, or when already at the top.
+    val top = cards.firstOrNull()?.item
+    LaunchedEffect(top?.id) {
+        if (top == null || dragging != null) return@LaunchedEffect
+        val fresh = System.currentTimeMillis() - top.createdAt < 10_000
+        if (fresh || listState.firstVisibleItemIndex <= 1) listState.animateScrollToItem(0)
+    }
 
     fun move(id: String, by: Int) {
         val i = order.indexOfFirst { it.item.id == id }
@@ -259,9 +268,15 @@ fun UndoToast(undo: Undo, onUndo: () -> Unit, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(Icons.Outlined.Check, null, tint = Br.accent, modifier = Modifier.size(18.dp))
-        Text(undo.message, style = Br.body.copy(fontSize = Br.bodySm.fontSize), modifier = Modifier.weight(1f))
-        TextButton(onClick = onUndo) { Text("Undo", style = Br.label.copy(color = Br.accent, fontSize = Br.body.fontSize)) }
+        if (undo.action != null) {
+            Icon(Icons.Outlined.Check, null, tint = Br.accent, modifier = Modifier.size(18.dp))
+        } else {
+            Icon(Icons.Outlined.ErrorOutline, null, tint = Br.danger, modifier = Modifier.size(18.dp))
+        }
+        Text(undo.message, style = Br.body.copy(fontSize = Br.bodySm.fontSize), modifier = Modifier.weight(1f).padding(vertical = 12.dp))
+        if (undo.action != null) {
+            TextButton(onClick = onUndo) { Text("Undo", style = Br.label.copy(color = Br.accent, fontSize = Br.body.fontSize)) }
+        }
     }
 }
 

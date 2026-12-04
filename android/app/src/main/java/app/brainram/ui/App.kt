@@ -142,9 +142,9 @@ private fun Main(vm: AppViewModel, size: Size, modifier: Modifier) {
                 val count = when (view) {
                     View.Groups -> "${groups.size} groups"
                     View.Settings -> null
-                    is View.Group -> "${cards.size} items · your order"
+                    is View.Group -> "${itemCount(cards.size)} · your order"
                     View.Done -> "${cards.size} done"
-                    else -> "${cards.size} items" + if (size != Size.Compact) " · newest first" else ""
+                    else -> itemCount(cards.size) + if (size != Size.Compact) " · newest first" else ""
                 }
                 if (count != null) Text(count, style = Br.meta.copy(fontSize = Br.label.fontSize))
             }
