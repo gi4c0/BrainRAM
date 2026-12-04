@@ -21,10 +21,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,6 +59,7 @@ fun colorsOf(groups: List<GroupSummary>) = groups.withIndex().associate { (i, g)
 /**
  * A feed: cards newest first, or in manual order with long-press drag in a group.
  * Double-tap marks done; in the Done archive cards offer restore instead.
+ * Swiping a card left deletes it (the undo toast brings it back).
  */
 @Composable
 fun FeedList(
@@ -143,24 +148,36 @@ fun FeedList(
                 add(CustomAccessibilityAction("Delete") { onDelete(id); true })
             }
 
-            ItemCardView(
-                card = card,
-                groupColor = card.item.groupId?.let { colors[it] },
-                selected = id == selectedId,
-                reorderable = reorderable,
-                doneArchive = doneArchive,
-                wide = wide,
-                onRestore = { onRestore(id) },
+            SwipeToDismissBox(
+                // Not rememberSwipeToDismissBoxState: that is saveable, so a card brought back by
+                // Undo would come back swiped away and delete itself again. The fixed 56 dp default
+                // threshold deletes on a short sideways nudge; ask for 40% of the card.
+                state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold = { it * 0.4f }) },
+                backgroundContent = { DeleteSwipeBackground() },
                 modifier = Modifier
                     .then(if (isDragged) Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset } else Modifier.animateItem())
-                    .then(if (isDragged) Modifier.shadow(12.dp, RoundedCornerShape(14.dp)) else Modifier)
-                    .semantics { customActions = actions }
-                    .then(dragModifier)
-                    .combinedClickable(
-                        onClick = { onOpen(id) },
-                        onDoubleClick = if (doneArchive) null else ({ onDone(id) }),
-                    ),
-            )
+                    .then(if (isDragged) Modifier.shadow(12.dp, RoundedCornerShape(14.dp)) else Modifier),
+                enableDismissFromStartToEnd = false,
+                gesturesEnabled = dragging == null,
+                onDismiss = { if (it == SwipeToDismissBoxValue.EndToStart) onDelete(id) },
+            ) {
+                ItemCardView(
+                    card = card,
+                    groupColor = card.item.groupId?.let { colors[it] },
+                    selected = id == selectedId,
+                    reorderable = reorderable,
+                    doneArchive = doneArchive,
+                    wide = wide,
+                    onRestore = { onRestore(id) },
+                    modifier = Modifier
+                        .semantics { customActions = actions }
+                        .then(dragModifier)
+                        .combinedClickable(
+                            onClick = { onOpen(id) },
+                            onDoubleClick = if (doneArchive) null else ({ onDone(id) }),
+                        ),
+                )
+            }
         }
     }
 }
@@ -210,6 +227,21 @@ fun ItemCardView(
                 Icon(Icons.Outlined.Restore, "Restore", tint = Br.inkMuted)
             }
         }
+    }
+}
+
+/** What a card swiped left uncovers: the delete it will do. */
+@Composable
+private fun DeleteSwipeBackground() {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Br.danger)
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Icon(Icons.Outlined.Delete, null, tint = Br.surface1)
     }
 }
 
