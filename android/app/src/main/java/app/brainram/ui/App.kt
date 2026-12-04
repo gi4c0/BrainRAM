@@ -199,6 +199,8 @@ private fun Main(vm: AppViewModel, size: Size, modifier: Modifier) {
                         onDone = vm::markDone,
                         onRestore = vm::restore,
                         onDelete = vm::delete,
+                        onMove = vm::moveTo,
+                        onMoveToNewGroup = vm::moveToNewGroup,
                         onReorder = vm::reorder,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = padding,

@@ -2,6 +2,7 @@ package app.brainram.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
@@ -20,13 +21,17 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragIndicator
+import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -44,8 +49,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -60,7 +67,8 @@ fun colorsOf(groups: List<GroupSummary>) = groups.withIndex().associate { (i, g)
 /**
  * A feed: cards newest first, or in manual order with long-press drag in a group.
  * Double-tap marks done; in the Done archive cards offer restore instead.
- * Swiping a card left deletes it (the undo toast brings it back).
+ * Swiping a card left deletes it (the undo toast brings it back); swiping right
+ * opens a sheet to move it to another group.
  */
 @Composable
 fun FeedList(
@@ -74,6 +82,8 @@ fun FeedList(
     onDone: (String) -> Unit,
     onRestore: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onMove: (id: String, groupId: String?) -> Unit,
+    onMoveToNewGroup: (id: String, name: String) -> Unit,
     onReorder: (id: String, beforeKey: String?, afterKey: String?) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
@@ -84,6 +94,9 @@ fun FeedList(
     val order = remember { mutableStateListOf<ItemCard>() }
     var dragging by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
+    // The card whose move-to-group sheet is open.
+    var moving by remember { mutableStateOf<String?>(null) }
+    val density = LocalDensity.current
     LaunchedEffect(cards) {
         if (dragging == null) { order.clear(); order.addAll(cards) }
     }
@@ -154,19 +167,29 @@ fun FeedList(
                         onReorder(id, shown[index + 1].item.sortKey, shown.getOrNull(index + 2)?.item?.sortKey); true
                     })
                 }
+                if (!doneArchive) add(CustomAccessibilityAction("Move to group") { moving = id; true })
                 add(CustomAccessibilityAction("Delete") { onDelete(id); true })
             }
 
+            // Not rememberSwipeToDismissBoxState: that is saveable, so a card brought back by
+            // Undo would come back swiped away and delete itself again. The fixed 56 dp default
+            // threshold deletes on a short sideways nudge; ask for 40% of the card.
+            // A swipe right never settles: the card springs back and the group sheet opens.
+            val swipe = remember {
+                SwipeToDismissBoxState(
+                    SwipeToDismissBoxValue.Settled,
+                    density,
+                    confirmValueChange = { v -> if (v == SwipeToDismissBoxValue.StartToEnd) { moving = id; false } else true },
+                    positionalThreshold = { it * 0.4f },
+                )
+            }
             SwipeToDismissBox(
-                // Not rememberSwipeToDismissBoxState: that is saveable, so a card brought back by
-                // Undo would come back swiped away and delete itself again. The fixed 56 dp default
-                // threshold deletes on a short sideways nudge; ask for 40% of the card.
-                state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold = { it * 0.4f }) },
-                backgroundContent = { DeleteSwipeBackground() },
+                state = swipe,
+                backgroundContent = { SwipeBackground(swipe.dismissDirection) },
                 modifier = Modifier
                     .then(if (isDragged) Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset } else Modifier.animateItem())
                     .then(if (isDragged) Modifier.shadow(12.dp, RoundedCornerShape(14.dp)) else Modifier),
-                enableDismissFromStartToEnd = false,
+                enableDismissFromStartToEnd = !doneArchive,
                 gesturesEnabled = dragging == null,
                 onDismiss = { if (it == SwipeToDismissBoxValue.EndToStart) onDelete(id) },
             ) {
@@ -188,6 +211,19 @@ fun FeedList(
                 )
             }
         }
+    }
+
+    val movingCard = moving?.let { m -> cards.firstOrNull { it.item.id == m } }
+    if (movingCard != null) {
+        val mid = movingCard.item.id
+        MoveToGroupSheet(
+            current = movingCard.item.groupId,
+            groups = groups,
+            colors = colors,
+            onPick = { g -> moving = null; onMove(mid, g) },
+            onNew = { n -> moving = null; onMoveToNewGroup(mid, n) },
+            onDismiss = { moving = null },
+        )
     }
 }
 
@@ -239,18 +275,66 @@ fun ItemCardView(
     }
 }
 
-/** What a card swiped left uncovers: the delete it will do. */
+/** What a swiped card uncovers: move to a group on the left, delete on the right. */
 @Composable
-private fun DeleteSwipeBackground() {
+private fun SwipeBackground(direction: SwipeToDismissBoxValue) {
+    if (direction == SwipeToDismissBoxValue.Settled) return
+    val move = direction == SwipeToDismissBoxValue.StartToEnd
     Box(
         Modifier
             .fillMaxSize()
             .clip(RoundedCornerShape(14.dp))
-            .background(Br.danger)
+            .background(if (move) Br.accent else Br.danger)
             .padding(horizontal = 20.dp),
-        contentAlignment = Alignment.CenterEnd,
+        contentAlignment = if (move) Alignment.CenterStart else Alignment.CenterEnd,
     ) {
-        Icon(Icons.Outlined.Delete, null, tint = Br.surface1)
+        if (move) Icon(Icons.Outlined.DriveFileMove, null, tint = Br.accentInk)
+        else Icon(Icons.Outlined.Delete, null, tint = Br.surface1)
+    }
+}
+
+/** Where a card swiped right can go: the Inbox, any group, or a new one. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MoveToGroupSheet(
+    current: String?,
+    groups: List<GroupSummary>,
+    colors: Map<String, Color>,
+    onPick: (String?) -> Unit,
+    onNew: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var naming by remember { mutableStateOf(false) }
+    if (naming) {
+        TextPrompt(title = "New group", initial = "", confirm = "Create", onDismiss = onDismiss, onConfirm = onNew)
+        return
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Br.surface1) {
+        Text("MOVE TO", style = Br.meta.copy(color = Br.inkFaint), modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+            item { GroupChoice("Inbox", current == null, { onPick(null) }) { GroupDot(Br.inkMuted) } }
+            items(groups.size) { i ->
+                val g = groups[i].group
+                GroupChoice(g.name, current == g.id, { onPick(g.id) }) { GroupDot(colors[g.id] ?: Br.inkMuted) }
+            }
+            item { GroupChoice("New group…", false, { naming = true }) { Icon(Icons.Outlined.Add, null, tint = Br.inkMuted) } }
+        }
+    }
+}
+
+@Composable
+private fun GroupDot(color: Color) = Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+
+@Composable
+private fun GroupChoice(label: String, current: Boolean, onClick: () -> Unit, lead: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { lead() }
+        Text(label, style = Br.body, modifier = Modifier.weight(1f))
+        if (current) Icon(Icons.Outlined.Check, "Current", tint = Br.accent, modifier = Modifier.size(18.dp))
     }
 }
 

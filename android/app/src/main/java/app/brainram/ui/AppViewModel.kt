@@ -100,6 +100,20 @@ class AppViewModel(val graph: Graph) : ViewModel() {
         offerUndo("Deleted") { repo.setDeleted(id, false) }
     }
 
+    /** Moves an item to a group (null = Inbox), with undo back to its old place. */
+    fun moveTo(id: String, groupId: String?) = launch { move(id, groupId) }
+
+    /** Moves an item to the group named [name], creating it if there is none. */
+    fun moveToNewGroup(id: String, name: String) = launch { move(id, repo.groupNamed(name).id) }
+
+    private suspend fun move(id: String, groupId: String?) {
+        val before = repo.items.get(id) ?: return
+        if (before.groupId == groupId) return
+        repo.moveItem(id, groupId)
+        val name = groupId?.let { repo.groups.get(it)?.name } ?: "Inbox"
+        offerUndo("Moved to $name") { repo.moveItem(id, before.groupId, before.sortKey) }
+    }
+
     fun reorder(id: String, beforeKey: String?, afterKey: String?) = launch { repo.reorder(id, beforeKey, afterKey) }
 
     fun runUndo() {

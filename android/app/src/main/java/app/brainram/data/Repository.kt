@@ -86,9 +86,12 @@ class Repository(
     suspend fun setDeleted(id: String, deleted: Boolean) =
         updateItem(id) { it.copy(deletedAt = if (deleted) now() else null) }
 
-    /** Moves an item to a group (null = Inbox), on top of the target list. */
-    suspend fun moveItem(id: String, groupId: String?) = db.withTransaction {
-        val key = topKey(groupId)
+    /**
+     * Moves an item to a group (null = Inbox): at [sortKey] when given (an undo putting
+     * it back where it was), else on top of the target list.
+     */
+    suspend fun moveItem(id: String, groupId: String?, sortKey: String? = null) = db.withTransaction {
+        val key = sortKey ?: topKey(groupId)
         updateItem(id) { if (it.groupId == groupId) it else it.copy(groupId = groupId, sortKey = key) }
     }
 

@@ -178,12 +178,12 @@ private fun GroupPicker(vm: AppViewModel, itemId: String, current: String?) {
         val g = groups.firstOrNull { it.group.id == current }?.group
         Row(Modifier.clip(CircleShape).clickable { open = true }) { GroupChip(g?.name, g?.let { colors[it.id] }) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("Inbox") }, onClick = { open = false; vm.launch { vm.graph.repo.moveItem(itemId, null) } })
+            DropdownMenuItem(text = { Text("Inbox") }, onClick = { open = false; vm.moveTo(itemId, null) })
             for (s in groups) {
                 DropdownMenuItem(
                     text = { Text(s.group.name) },
                     leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(colors[s.group.id] ?: Br.inkMuted)) },
-                    onClick = { open = false; vm.launch { vm.graph.repo.moveItem(itemId, s.group.id) } },
+                    onClick = { open = false; vm.moveTo(itemId, s.group.id) },
                 )
             }
             DropdownMenuItem(text = { Text("New group…") }, leadingIcon = { Icon(Icons.Outlined.Add, null) }, onClick = { open = false; newName = "" })
@@ -197,7 +197,7 @@ private fun GroupPicker(vm: AppViewModel, itemId: String, current: String?) {
             onDismiss = { newName = null },
             onConfirm = { n ->
                 newName = null
-                vm.launch { vm.graph.repo.moveItem(itemId, vm.graph.repo.groupNamed(n).id) }
+                vm.moveToNewGroup(itemId, n)
             },
         )
     }
