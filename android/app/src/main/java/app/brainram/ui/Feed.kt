@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragIndicator
@@ -263,6 +264,12 @@ fun ItemCardView(
                 if (!reorderable) GroupChip(card.groupName, groupColor)
                 if (card.subTotal > 0) Text("${card.subDone}/${card.subTotal}", style = Br.meta)
                 PriorityTag(item.priority)
+                if (card.nextReminderAt != null && !doneArchive) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Icon(Icons.Outlined.NotificationsNone, "Reminder", tint = Br.inkMuted, modifier = Modifier.size(13.dp))
+                        Text(upcomingTime(card.nextReminderAt), style = Br.meta)
+                    }
+                }
                 Text(relativeTime(if (doneArchive) item.doneAt ?: item.createdAt else item.createdAt), style = Br.meta)
             }
         }

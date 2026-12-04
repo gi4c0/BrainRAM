@@ -63,8 +63,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The item detail: text, link, attachments, group, priority, description and
- * sub-items. Text fields save shortly after typing stops.
+ * The item detail: text, link, attachments, group, priority, reminders,
+ * description and sub-items. Text fields save shortly after typing stops.
  */
 @Composable
 fun ItemDetail(vm: AppViewModel, itemId: String, onClose: (() -> Unit)?, modifier: Modifier = Modifier) {
@@ -138,6 +138,10 @@ fun ItemDetail(vm: AppViewModel, itemId: String, onClose: (() -> Unit)?, modifie
                     PillTab(label, active = it.priority == p) { vm.launch { repo.updateItem(itemId) { r -> r.copy(priority = p) } } }
                 }
             }
+        }
+
+        Section("Reminders") {
+            ReminderList(vm, itemId)
         }
 
         Section("Description") {

@@ -65,5 +65,13 @@ class Tables(db: AppDb) {
         keepLocal = { m, l -> m.copy(pendingUpload = l.pendingUpload) },
     )
 
-    val byWire: Map<String, Table<*>> = listOf(group, item, subItem, attachment).associateBy { it.wire }
+    val reminder = Table(
+        wire = "reminder",
+        serializer = ReminderRow.serializer(),
+        writable = setOf("item_id", "fire_at", "rrule", "snoozed_until", "fired_at", "deleted_at"),
+        id = { it.id }, hlc = { it.fieldHlc }, withHlc = { r, h -> r.copy(fieldHlc = h) },
+        get = db.reminders()::get, put = db.reminders()::upsert, purge = db.reminders()::purge,
+    )
+
+    val byWire: Map<String, Table<*>> = listOf(group, item, subItem, attachment, reminder).associateBy { it.wire }
 }

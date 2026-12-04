@@ -8,6 +8,7 @@ import app.brainram.data.AppDb
 import app.brainram.data.BlobStore
 import app.brainram.data.Repository
 import app.brainram.data.Tables
+import app.brainram.reminders.Reminders
 import app.brainram.sync.Api
 import app.brainram.sync.HlcClock
 import app.brainram.sync.Session
@@ -35,6 +36,7 @@ class Graph(context: Context) {
     val sync = SyncEngine(db, tables, api, session, clock, blobs)
     val scheduler = SyncScheduler(context, sync, api, scope)
     val repo = Repository(db, tables, clock, blobs, onWrite = { scheduler.requestSoon() })
+    val reminders = Reminders(context, db, repo, session, scope)
 
     /** Signs out and wipes local data, so another account never inherits it. */
     suspend fun signOutAndWipe(context: Context) {
@@ -44,6 +46,7 @@ class Graph(context: Context) {
             db.clearAllTables()
             context.filesDir.resolve("blobs").deleteRecursively()
         }
+        reminders.clearNotifications()
     }
 }
 
@@ -56,6 +59,7 @@ class BrainRamApp : Application() {
         graph = Graph(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(graph.scheduler)
         graph.scheduler.schedulePeriodic()
+        graph.reminders.start()
     }
 }
 

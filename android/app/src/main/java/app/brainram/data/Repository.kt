@@ -25,6 +25,7 @@ class Repository(
     val groups get() = db.groups()
     val subItems get() = db.subItems()
     val attachments get() = db.attachments()
+    val reminders get() = db.reminders()
 
     // ---- capture
 
@@ -118,6 +119,29 @@ class Repository(
         updateSubItem(id) { it.copy(doneAt = if (it.doneAt == null) now() else null) }
 
     suspend fun deleteSubItem(id: String) = updateSubItem(id) { it.copy(deletedAt = now()) }
+
+    // ---- reminders
+
+    suspend fun addReminder(itemId: String, at: Long) = db.withTransaction {
+        write(tables.reminder, null, ReminderRow(uuid7(), itemId, fireAt = at))
+    }
+
+    suspend fun updateReminder(id: String, change: (ReminderRow) -> ReminderRow) = db.withTransaction {
+        val before = reminders.get(id) ?: return@withTransaction
+        write(tables.reminder, before, change(before))
+    }
+
+    /** Sets a new time, which also re-arms a reminder that already went off. */
+    suspend fun rescheduleReminder(id: String, at: Long) =
+        updateReminder(id) { it.copy(fireAt = at, snoozedUntil = null, firedAt = null) }
+
+    suspend fun snoozeReminder(id: String, until: Long) =
+        updateReminder(id) { it.copy(snoozedUntil = until, firedAt = null) }
+
+    /** Recorded so the recipient's other devices don't ring for it again. */
+    suspend fun markReminderFired(id: String) = updateReminder(id) { it.copy(firedAt = now()) }
+
+    suspend fun deleteReminder(id: String) = updateReminder(id) { it.copy(deletedAt = now()) }
 
     // ---- groups
 

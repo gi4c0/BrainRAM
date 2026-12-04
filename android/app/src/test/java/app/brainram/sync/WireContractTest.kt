@@ -2,6 +2,7 @@ package app.brainram.sync
 
 import app.brainram.data.GroupRow
 import app.brainram.data.ItemRow
+import app.brainram.data.ReminderRow
 import app.brainram.data.SubItemRow
 import app.brainram.data.SyncJson
 import app.brainram.data.uuid7
@@ -65,18 +66,21 @@ class WireContractTest {
             url = "http://127.0.0.1:1/never", priority = 2, sortKey = "V", createdAt = now, updatedAt = now,
         )
         val sub = SubItemRow(uuid7(), item.id, "popcorn", "V", doneAt = now)
+        val reminder = ReminderRow(uuid7(), item.id, fireAt = now + 3_600_000, snoozedUntil = now + 7_200_000)
         val writable = mapOf(
             "group" to setOf("name", "sort_key", "created_at", "deleted_at"),
             "item" to setOf("group_id", "kind", "text", "description", "url", "priority", "sort_key", "created_at", "updated_at", "done_at", "deleted_at", "geo_lat"),
             "sub_item" to setOf("item_id", "text", "sort_key", "done_at", "deleted_at"),
+            "reminder" to setOf("item_id", "fire_at", "rrule", "snoozed_until", "fired_at", "deleted_at"),
         )
         val ops = listOf(
             PushOp(uuid7(), "group", group.id, fields(GroupRow.serializer(), group, writable.getValue("group"), hlc())),
             PushOp(uuid7(), "item", item.id, fields(ItemRow.serializer(), item, writable.getValue("item"), hlc())),
             PushOp(uuid7(), "sub_item", sub.id, fields(SubItemRow.serializer(), sub, writable.getValue("sub_item"), hlc())),
+            PushOp(uuid7(), "reminder", reminder.id, fields(ReminderRow.serializer(), reminder, writable.getValue("reminder"), hlc())),
         )
         val pushed = call("/sync/push", SyncJson.encodeToString(mapOf("ops" to ops)), tokens.accessToken)
-        assertEquals(pushed.toString(), 3, pushed.getValue("accepted").jsonArray.size)
+        assertEquals(pushed.toString(), 4, pushed.getValue("accepted").jsonArray.size)
 
         val pulled = call("/sync/pull?cursor=0", null, tokens.accessToken).getValue("changes").jsonArray
         val byId = pulled.associateBy { it.jsonObject.getValue("id").jsonPrimitive.content }
@@ -91,5 +95,7 @@ class WireContractTest {
         assertTrue(i2.fieldHlc.getValue("text").endsWith(tokens.deviceId))
         val s2 = SyncJson.decodeFromJsonElement(SubItemRow.serializer(), data(sub.id))
         assertEquals(sub.copy(fieldHlc = s2.fieldHlc), s2)
+        val r2 = SyncJson.decodeFromJsonElement(ReminderRow.serializer(), data(reminder.id))
+        assertEquals(reminder.copy(fieldHlc = r2.fieldHlc), r2)
     }
 }

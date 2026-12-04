@@ -35,7 +35,14 @@ only for `10.0.2.2` and `localhost`; real servers need HTTPS).
   image thumbnail. Double-tap marks done with a 5 s undo. Swipe left deletes,
   swipe right opens a move-to-group sheet; both undo from the toast. Done, move
   and delete are also TalkBack custom actions.
-- Detail: text, link, attachments, group, priority, description, checklist.
+- Detail: text, link, attachments, group, priority, reminders, description,
+  checklist.
+- Reminders: presets (later today, this evening, tomorrow morning, this weekend,
+  next week) or a picked date and time. They fire on the device, offline too:
+  one AlarmManager alarm sits on the next one due for the signed-in user (the
+  assignee, else the creator) and posts a notification with Done, In 1 hour and
+  Tomorrow; tapping it opens the item. `fired_at` syncs, so the user's other
+  devices stay quiet. The alarm is set again after a reboot or an app update.
 - Layouts: tabs on narrow screens (Fold cover), rail + feed (main screen
   portrait), rail + list + detail split at the hinge (main screen landscape).
 - Sync: email/password sign-in, outbox push, paged pull with per-field HLC
@@ -45,8 +52,9 @@ only for `10.0.2.2` and `localhost`; real servers need HTTPS).
 
 ## Not built yet
 
-- Reminders, assignees and sharing (PRD M4/M5); pulled reminder rows are ignored.
+- Assignees and sharing (PRD M4).
+- Recurring and geo reminders (PRD P2).
 - P1 capture extras: inline `!`/`@tomorrow` syntax, group picker in the share sheet.
-- Search, filters, snooze, multi-select.
+- Search, filters, snooze swipe, multi-select.
 - Geist fonts: platform sans and mono stand in.
 - Link preview images (cards show a link glyph).

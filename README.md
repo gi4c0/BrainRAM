@@ -41,6 +41,6 @@ The first account to register can always sign up; further sign-ups need
 ## Status
 
 Built: capture, groups, Inbox, Done archive, share target, swipe to delete or move,
-offline sync with per-field last-writer-wins, attachments, link previews.
-Not built yet: sharing groups, assignees and reminders. Each README's
-"Not built yet" section has the details.
+reminders, offline sync with per-field last-writer-wins, attachments, link previews.
+Not built yet: sharing groups, assignees, recurring and location reminders. Each
+README's "Not built yet" section has the details.

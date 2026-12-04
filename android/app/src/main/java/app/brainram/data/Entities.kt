@@ -100,6 +100,22 @@ data class AttachmentRow(
     @Transient val pendingUpload: Boolean = false,
 )
 
+@Serializable
+@Entity(tableName = "reminder", indices = [Index("itemId")])
+data class ReminderRow(
+    @PrimaryKey val id: String,
+    @SerialName("item_id") val itemId: String,
+    @SerialName("fire_at") @Serializable(Rfc3339::class) val fireAt: Long,
+    val rrule: String? = null,
+    @SerialName("snoozed_until") @Serializable(Rfc3339::class) val snoozedUntil: Long? = null,
+    @SerialName("fired_at") @Serializable(Rfc3339::class) val firedAt: Long? = null,
+    @SerialName("deleted_at") @Serializable(Rfc3339::class) val deletedAt: Long? = null,
+    @SerialName("field_hlc") val fieldHlc: Map<String, String> = emptyMap(),
+) {
+    /** When it goes off next: the snooze, else the set time. */
+    val dueAt: Long get() = snoozedUntil ?: fireAt
+}
+
 /** A local write waiting to be pushed, in write order. */
 @Entity(tableName = "outbox")
 data class OutboxOp(

@@ -129,7 +129,7 @@ class SyncEngine(
     }
 
     private suspend fun apply(c: Change) {
-        val table = tables.byWire[c.entity] ?: return // e.g. reminders: not in this client yet
+        val table = tables.byWire[c.entity] ?: return // an entity this client doesn't know
         if (c.revoked || c.data == null) {
             table.purge(c.id)
             return

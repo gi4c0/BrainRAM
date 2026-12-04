@@ -1,6 +1,7 @@
 package app.brainram.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Embedded
@@ -29,6 +30,8 @@ data class ItemCard(
     /** Blob to show as the card thumbnail: an image's thumbnail, else the image. */
     val imageHash: String?,
     val fileName: String?,
+    /** When the item's next reminder goes off, if it has one waiting. */
+    val nextReminderAt: Long?,
 )
 
 data class GroupSummary(
@@ -44,7 +47,9 @@ private const val CARD_SELECT = """
          WHERE a.itemId = i.id AND a.deletedAt IS NULL AND a.mime LIKE 'image/%'
          ORDER BY a.sortKey LIMIT 1) AS imageHash,
       (SELECT a.fileName FROM attachment a WHERE a.itemId = i.id AND a.deletedAt IS NULL
-         ORDER BY a.sortKey LIMIT 1) AS fileName
+         ORDER BY a.sortKey LIMIT 1) AS fileName,
+      (SELECT min(coalesce(r.snoozedUntil, r.fireAt)) FROM reminder r
+         WHERE r.itemId = i.id AND r.deletedAt IS NULL AND r.firedAt IS NULL) AS nextReminderAt
     FROM item i LEFT JOIN item_group g ON g.id = i.groupId
 """
 private const val ACTIVE = "i.deletedAt IS NULL AND i.doneAt IS NULL"
@@ -152,6 +157,34 @@ interface AttachmentDao {
 }
 
 @Dao
+interface ReminderDao {
+    @Query("SELECT * FROM reminder WHERE itemId = :itemId AND deletedAt IS NULL ORDER BY fireAt, id")
+    fun forItem(itemId: String): Flow<List<ReminderRow>>
+
+    /**
+     * Reminders still to go off for [me] (null = signed out, so every item is mine):
+     * on live, open items whose recipient is the assignee, else the creator. An item
+     * not yet synced has no creator and is this device's.
+     */
+    @Query(
+        """SELECT r.* FROM reminder r JOIN item i ON i.id = r.itemId
+           WHERE r.deletedAt IS NULL AND r.firedAt IS NULL AND $ACTIVE
+             AND (:me IS NULL OR coalesce(i.assigneeId, i.creatorId, :me) = :me)
+           ORDER BY coalesce(r.snoozedUntil, r.fireAt)"""
+    )
+    fun pendingFor(me: String?): Flow<List<ReminderRow>>
+
+    @Query("SELECT * FROM reminder WHERE id = :id")
+    suspend fun get(id: String): ReminderRow?
+
+    @Upsert
+    suspend fun upsert(row: ReminderRow)
+
+    @Query("DELETE FROM reminder WHERE id = :id")
+    suspend fun purge(id: String)
+}
+
+@Dao
 interface OutboxDao {
     @Insert
     suspend fun insert(op: OutboxOp)
@@ -175,8 +208,9 @@ class Converters {
 }
 
 @Database(
-    entities = [GroupRow::class, ItemRow::class, SubItemRow::class, AttachmentRow::class, OutboxOp::class],
-    version = 1,
+    entities = [GroupRow::class, ItemRow::class, SubItemRow::class, AttachmentRow::class, ReminderRow::class, OutboxOp::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -185,6 +219,7 @@ abstract class AppDb : RoomDatabase() {
     abstract fun groups(): GroupDao
     abstract fun subItems(): SubItemDao
     abstract fun attachments(): AttachmentDao
+    abstract fun reminders(): ReminderDao
     abstract fun outbox(): OutboxDao
 
     companion object {
