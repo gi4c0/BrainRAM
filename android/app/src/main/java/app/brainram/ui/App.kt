@@ -218,6 +218,8 @@ private fun Main(vm: AppViewModel, size: Size, modifier: Modifier) {
                 // Clipped so pages slide out of their own pane, not over the rail.
                 modifier = Modifier.fillMaxSize().clipToBounds(),
                 transitionSpec = {
+                    // The landscape split switches views in place.
+                    if (size == Size.Expanded) return@AnimatedContent EnterTransition.None togetherWith ExitTransition.None using null
                     val dir = if (targetState.order() > initialState.order()) 1 else -1
                     // No size animation: the composer showing or hiding resizes this area, and
                     // animating that made the incoming list drift vertically.
