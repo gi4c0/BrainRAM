@@ -32,9 +32,9 @@ only for `10.0.2.2` and `localhost`; real servers need HTTPS).
 - Views: All and Inbox (newest first), Group (manual order, long-press drag),
   Groups (counts, rename, delete → items to Inbox), Done archive with restore.
 - Cards: group chip, link site/type/reading time, priority, sub-item progress,
-  image thumbnail. Double-tap marks done with a 5 s undo. Swipe left deletes,
-  swipe right opens a move-to-group sheet; both undo from the toast. Done, move
-  and delete are also TalkBack custom actions.
+  image thumbnail. Double-tap marks done with a 5 s undo. Swipe left marks done
+  (restores in the Done archive), swipe right opens a move-to-group sheet; both
+  undo from the toast. Done, move and delete are also TalkBack custom actions.
 - Detail: text, link, attachments, group, priority, reminders, description,
   checklist.
 - Reminders: presets (later today, this evening, tomorrow morning, this weekend,

@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -68,8 +67,8 @@ fun colorsOf(groups: List<GroupSummary>) = groups.withIndex().associate { (i, g)
 /**
  * A feed: cards newest first, or in manual order with long-press drag in a group.
  * Double-tap marks done; in the Done archive cards offer restore instead.
- * Swiping a card left deletes it (the undo toast brings it back); swiping right
- * opens a sheet to move it to another group.
+ * Swiping a card left marks it done, or restores it in the Done archive (the undo
+ * toast brings it back); swiping right opens a sheet to move it to another group.
  */
 @Composable
 fun FeedList(
@@ -173,8 +172,8 @@ fun FeedList(
             }
 
             // Not rememberSwipeToDismissBoxState: that is saveable, so a card brought back by
-            // Undo would come back swiped away and delete itself again. The fixed 56 dp default
-            // threshold deletes on a short sideways nudge; ask for 40% of the card.
+            // Undo would come back swiped away and act on itself again. The fixed 56 dp default
+            // threshold fires on a short sideways nudge; ask for 40% of the card.
             // A swipe right never settles: the card springs back and the group sheet opens.
             val swipe = remember {
                 SwipeToDismissBoxState(
@@ -186,13 +185,17 @@ fun FeedList(
             }
             SwipeToDismissBox(
                 state = swipe,
-                backgroundContent = { SwipeBackground(swipe.dismissDirection) },
+                backgroundContent = { SwipeBackground(swipe.dismissDirection, doneArchive) },
                 modifier = Modifier
                     .then(if (isDragged) Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset } else Modifier.animateItem())
                     .then(if (isDragged) Modifier.shadow(12.dp, RoundedCornerShape(14.dp)) else Modifier),
                 enableDismissFromStartToEnd = !doneArchive,
                 gesturesEnabled = dragging == null,
-                onDismiss = { if (it == SwipeToDismissBoxValue.EndToStart) onDelete(id) },
+                onDismiss = {
+                    if (it == SwipeToDismissBoxValue.EndToStart) {
+                        if (doneArchive) onRestore(id) else onDone(id)
+                    }
+                },
             ) {
                 ItemCardView(
                     card = card,
@@ -282,21 +285,22 @@ fun ItemCardView(
     }
 }
 
-/** What a swiped card uncovers: move to a group on the left, delete on the right. */
+/** What a swiped card uncovers: move to a group on the left, done (or restore) on the right. */
 @Composable
-private fun SwipeBackground(direction: SwipeToDismissBoxValue) {
+private fun SwipeBackground(direction: SwipeToDismissBoxValue, doneArchive: Boolean) {
     if (direction == SwipeToDismissBoxValue.Settled) return
     val move = direction == SwipeToDismissBoxValue.StartToEnd
     Box(
         Modifier
             .fillMaxSize()
             .clip(RoundedCornerShape(14.dp))
-            .background(if (move) Br.accent else Br.danger)
+            .background(if (move) Br.accent else Br.lineStrong)
             .padding(horizontal = 20.dp),
         contentAlignment = if (move) Alignment.CenterStart else Alignment.CenterEnd,
     ) {
         if (move) Icon(Icons.Outlined.DriveFileMove, null, tint = Br.accentInk)
-        else Icon(Icons.Outlined.Delete, null, tint = Br.surface1)
+        else if (doneArchive) Icon(Icons.Outlined.Restore, null, tint = Br.ink)
+        else Icon(Icons.Outlined.Check, null, tint = Br.accent)
     }
 }
 
