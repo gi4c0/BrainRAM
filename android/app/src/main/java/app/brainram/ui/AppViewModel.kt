@@ -5,7 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.brainram.Graph
 import app.brainram.data.GroupSummary
+import app.brainram.data.AttachmentRow
 import app.brainram.data.ItemCard
+import app.brainram.data.ItemRow
+import app.brainram.data.ReminderRow
+import app.brainram.data.SubItemRow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -16,6 +20,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -28,6 +34,13 @@ sealed interface View {
     data object Done : View
     data object Settings : View
 }
+
+data class ItemDetailData(
+    val item: ItemRow,
+    val subs: List<SubItemRow>,
+    val files: List<AttachmentRow>,
+    val reminders: List<ReminderRow>,
+)
 
 /** A toast above the composer: what happened, and the way back when there is one. */
 data class Undo(val message: String, val id: Long, val action: (suspend () -> Unit)?)
@@ -45,17 +58,30 @@ class AppViewModel(val graph: Graph) : ViewModel() {
     val inboxCount: StateFlow<Int> =
         repo.items.inboxCount().stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
-    /** Cards of the current feed view; Groups and Settings show none. */
-    val feed: StateFlow<List<ItemCard>> = view.flatMapLatest { v -> feedOf(v) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val feeds = mutableMapOf<View, StateFlow<List<ItemCard>?>>()
 
-    private fun feedOf(v: View): Flow<List<ItemCard>> = when (v) {
-        View.All -> repo.items.all()
-        View.Inbox -> repo.items.inbox()
-        is View.Group -> repo.items.inGroup(v.id)
-        View.Done -> repo.items.done()
-        View.Groups, View.Settings -> kotlinx.coroutines.flow.flowOf(emptyList())
+    /**
+     * Cards of a feed view, null until first loaded. The tab feeds stay loaded so switching
+     * slides in a full list; a group's feed is kept while shown. Groups and Settings show none.
+     */
+    fun feed(v: View): StateFlow<List<ItemCard>?> = feeds.getOrPut(v) {
+        val cards = when (v) {
+            View.All -> repo.items.all()
+            View.Inbox -> repo.items.inbox()
+            is View.Group -> repo.items.inGroup(v.id)
+            View.Done -> repo.items.done()
+            View.Groups, View.Settings -> flowOf(emptyList())
+        }
+        cards.stateIn(viewModelScope, if (v is View.Group) SharingStarted.WhileSubscribed(5_000) else SharingStarted.Eagerly, null)
     }
+
+    /** The selected item with everything its detail shows, loaded together so it opens whole. */
+    val detail: StateFlow<ItemDetailData?> = selected.flatMapLatest { id ->
+        if (id == null) flowOf(null)
+        else combine(
+            repo.items.observe(id), repo.subItems.forItem(id), repo.attachments.forItem(id), repo.reminders.forItem(id),
+        ) { item, subs, files, reminders -> item?.let { ItemDetailData(it, subs, files, reminders) } }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _undo = MutableStateFlow<Undo?>(null)
     val undo: StateFlow<Undo?> = _undo.asStateFlow()

@@ -58,9 +58,8 @@ import java.util.Locale
 
 /** The detail screen's reminders: each one's time, plus a way to add another. */
 @Composable
-fun ReminderList(vm: AppViewModel, itemId: String) {
+fun ReminderList(vm: AppViewModel, itemId: String, reminders: List<ReminderRow>) {
     val repo = vm.graph.repo
-    val reminders by remember(itemId) { repo.reminders.forItem(itemId) }.collectAsState(emptyList())
     val askNotify = rememberNotificationPermission()
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         for (r in reminders) {

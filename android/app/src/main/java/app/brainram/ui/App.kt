@@ -1,6 +1,17 @@
 package app.brainram.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -42,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
 private enum class Size { Compact, Medium, Expanded }
@@ -55,6 +67,7 @@ private enum class Size { Compact, Medium, Expanded }
 fun App(vm: AppViewModel) {
     val view by vm.view.collectAsState()
     val selected by vm.selected.collectAsState()
+    val detail by vm.detail.collectAsState()
 
     BackHandler(enabled = selected != null || view != View.All) {
         when {
@@ -72,16 +85,10 @@ fun App(vm: AppViewModel) {
             else -> Size.Expanded
         }
         when (size) {
-            Size.Compact -> {
-                val sel = selected
-                if (sel != null) key(sel) { ItemDetail(vm, sel, onClose = { vm.selected.value = null }) }
-                else Main(vm, size, Modifier.fillMaxSize())
-            }
+            Size.Compact -> DetailOverMain(vm, detail, size, Modifier.fillMaxSize())
             Size.Medium -> Row(Modifier.fillMaxSize()) {
                 Rail(vm, labels = true)
-                val sel = selected
-                if (sel != null) key(sel) { ItemDetail(vm, sel, onClose = { vm.selected.value = null }, Modifier.weight(1f)) }
-                else Main(vm, size, Modifier.weight(1f))
+                DetailOverMain(vm, detail, size, Modifier.weight(1f))
             }
             Size.Expanded -> Row(Modifier.fillMaxSize()) {
                 val railWidth = 72.dp
@@ -90,9 +97,9 @@ fun App(vm: AppViewModel) {
                 val listWidth = (width / 2 - railWidth).coerceAtLeast(360.dp)
                 Main(vm, size, Modifier.width(listWidth).fillMaxHeight())
                 Box(Modifier.width(1.dp).fillMaxHeight().background(Br.line))
-                val sel = selected
+                val d = detail
                 Box(Modifier.weight(1f).fillMaxHeight().background(Br.surface2)) {
-                    if (sel != null) key(sel) { ItemDetail(vm, sel, onClose = null) }
+                    if (d != null) key(d.item.id) { ItemDetail(vm, d, onClose = null) }
                     else EmptyFeed(if (view == View.Settings || view == View.Groups) "" else "Select an item to see its details")
                 }
             }
@@ -100,12 +107,41 @@ fun App(vm: AppViewModel) {
     }
 }
 
+/** Timing of the tab and detail slides. */
+private val slide = tween<IntOffset>(durationMillis = 220, easing = FastOutSlowInEasing)
+
+/** The item detail slides up over the feed when opened and back down when closed. */
+@Composable
+private fun DetailOverMain(vm: AppViewModel, detail: ItemDetailData?, size: Size, modifier: Modifier) {
+    AnimatedContent(
+        targetState = detail,
+        modifier = modifier,
+        contentKey = { it?.item?.id },
+        transitionSpec = {
+            when {
+                initialState == null -> ContentTransform(slideInVertically(slide) { it }, ExitTransition.KeepUntilTransitionsFinished)
+                targetState == null -> ContentTransform(EnterTransition.None, slideOutVertically(slide) { it }, targetContentZIndex = -1f)
+                else -> ContentTransform(EnterTransition.None, ExitTransition.None)
+            }
+        },
+        label = "detail",
+    ) { d ->
+        if (d != null) ItemDetail(vm, d, onClose = { vm.selected.value = null }, Modifier.fillMaxSize().background(Br.bg))
+        else Main(vm, size, Modifier.fillMaxSize())
+    }
+}
+
+/** Position of a view in the tab order, so switching slides toward the tab tapped. */
+private fun View.order(): Float = when (this) {
+    View.All -> 0f; View.Inbox -> 1f; View.Groups -> 2f; is View.Group -> 2.5f; View.Done -> 3f; View.Settings -> 4f
+}
+
 /** Header, view content, and the composer for feeds. */
 @Composable
 private fun Main(vm: AppViewModel, size: Size, modifier: Modifier) {
     val view by vm.view.collectAsState()
     val groups by vm.groups.collectAsState()
-    val cards by vm.feed.collectAsState()
+    val cards = vm.feed(view).collectAsState().value.orEmpty()
     val inbox by vm.inboxCount.collectAsState()
     val undo by vm.undo.collectAsState()
     val selected by vm.selected.collectAsState()
@@ -176,35 +212,50 @@ private fun Main(vm: AppViewModel, size: Size, modifier: Modifier) {
 
         val padding = PaddingValues(start = edge, end = edge, bottom = 12.dp)
         Box(Modifier.weight(1f)) {
-            when (view) {
-                View.Groups -> GroupsList(vm, groups, Modifier.fillMaxSize(), padding)
-                View.Settings -> SettingsScreen(vm, Modifier.fillMaxSize().padding(horizontal = edge))
-                else -> if (cards.isEmpty()) {
-                    EmptyFeed(
-                        when (view) {
-                            View.Done -> "Nothing done yet. Double-tap an item to mark it done."
-                            View.Inbox -> "Inbox zero."
-                            else -> "Nothing here yet. Capture something below."
-                        }
-                    )
-                } else {
-                    FeedList(
-                        cards = cards,
-                        groups = groups,
-                        reorderable = view is View.Group,
-                        doneArchive = view == View.Done,
-                        selectedId = if (size == Size.Expanded) selected else null,
-                        wide = size != Size.Compact,
-                        onOpen = { vm.selected.value = it },
-                        onDone = vm::markDone,
-                        onRestore = vm::restore,
-                        onDelete = vm::delete,
-                        onMove = vm::moveTo,
-                        onMoveToNewGroup = vm::moveToNewGroup,
-                        onReorder = vm::reorder,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = padding,
-                    )
+            AnimatedContent(
+                targetState = view,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    val dir = if (targetState.order() > initialState.order()) 1 else -1
+                    // No size animation: the composer showing or hiding resizes this area, and
+                    // animating that made the incoming list drift vertically.
+                    slideInHorizontally(slide) { w -> dir * w } togetherWith slideOutHorizontally(slide) { w -> -dir * w } using null
+                },
+                label = "view",
+            ) { page ->
+                val cards = vm.feed(page).collectAsState().value
+                when (page) {
+                    View.Groups -> GroupsList(vm, groups, Modifier.fillMaxSize(), padding)
+                    View.Settings -> SettingsScreen(vm, Modifier.fillMaxSize().padding(horizontal = edge))
+                    else -> if (cards == null) {
+                        Box(Modifier.fillMaxSize())
+                    } else if (cards.isEmpty()) {
+                        EmptyFeed(
+                            when (page) {
+                                View.Done -> "Nothing done yet. Swipe an item left to mark it done."
+                                View.Inbox -> "Inbox zero."
+                                else -> "Nothing here yet. Capture something below."
+                            }
+                        )
+                    } else {
+                        FeedList(
+                            cards = cards,
+                            groups = groups,
+                            reorderable = page is View.Group,
+                            doneArchive = page == View.Done,
+                            selectedId = if (size == Size.Expanded) selected else null,
+                            wide = size != Size.Compact,
+                            onOpen = { vm.selected.value = it },
+                            onDone = vm::markDone,
+                            onRestore = vm::restore,
+                            onDelete = vm::delete,
+                            onMove = vm::moveTo,
+                            onMoveToNewGroup = vm::moveToNewGroup,
+                            onReorder = vm::reorder,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = padding,
+                        )
+                    }
                 }
             }
             undo?.let { u ->

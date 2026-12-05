@@ -66,7 +66,7 @@ fun colorsOf(groups: List<GroupSummary>) = groups.withIndex().associate { (i, g)
 
 /**
  * A feed: cards newest first, or in manual order with long-press drag in a group.
- * Double-tap marks done; in the Done archive cards offer restore instead.
+ * In the Done archive cards offer restore.
  * Swiping a card left marks it done, or restores it in the Done archive (the undo
  * toast brings it back); swiping right opens a sheet to move it to another group.
  */
@@ -208,10 +208,7 @@ fun FeedList(
                     modifier = Modifier
                         .semantics { customActions = actions }
                         .then(dragModifier)
-                        .combinedClickable(
-                            onClick = { onOpen(id) },
-                            onDoubleClick = if (doneArchive) null else ({ onDone(id) }),
-                        ),
+                        .clickable { onOpen(id) },
                 )
             }
         }

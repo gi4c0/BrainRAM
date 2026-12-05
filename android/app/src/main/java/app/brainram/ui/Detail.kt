@@ -67,14 +67,14 @@ import kotlinx.coroutines.launch
  * description and sub-items. Text fields save shortly after typing stops.
  */
 @Composable
-fun ItemDetail(vm: AppViewModel, itemId: String, onClose: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun ItemDetail(vm: AppViewModel, data: ItemDetailData, onClose: (() -> Unit)?, modifier: Modifier = Modifier) {
     val repo = vm.graph.repo
-    val item by remember(itemId) { repo.items.observe(itemId) }.collectAsState(null)
-    val subs by remember(itemId) { repo.subItems.forItem(itemId) }.collectAsState(emptyList())
-    val files by remember(itemId) { repo.attachments.forItem(itemId) }.collectAsState(emptyList())
+    val it = data.item
+    val itemId = it.id
+    val subs = data.subs
+    val files = data.files
     val groups by vm.groups.collectAsState()
     val context = LocalContext.current
-    val it = item ?: return
     val colors = remember(groups) { colorsOf(groups) }
     val group = groups.firstOrNull { g -> g.group.id == it.groupId }?.group
     val link = LinkMeta.parse(it.linkMeta)
@@ -141,7 +141,7 @@ fun ItemDetail(vm: AppViewModel, itemId: String, onClose: (() -> Unit)?, modifie
         }
 
         Section("Reminders") {
-            ReminderList(vm, itemId)
+            ReminderList(vm, itemId, data.reminders)
         }
 
         Section("Description") {
