@@ -50,6 +50,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
@@ -214,7 +215,8 @@ private fun Main(vm: AppViewModel, size: Size, modifier: Modifier) {
         Box(Modifier.weight(1f)) {
             AnimatedContent(
                 targetState = view,
-                modifier = Modifier.fillMaxSize(),
+                // Clipped so pages slide out of their own pane, not over the rail.
+                modifier = Modifier.fillMaxSize().clipToBounds(),
                 transitionSpec = {
                     val dir = if (targetState.order() > initialState.order()) 1 else -1
                     // No size animation: the composer showing or hiding resizes this area, and
