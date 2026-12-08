@@ -142,6 +142,8 @@ class AppViewModel(val graph: Graph) : ViewModel() {
 
     fun reorder(id: String, beforeKey: String?, afterKey: String?) = launch { repo.reorder(id, beforeKey, afterKey) }
 
+    fun reorderGroup(id: String, beforeKey: String?, afterKey: String?) = launch { repo.reorderGroup(id, beforeKey, afterKey) }
+
     fun runUndo() {
         val action = _undo.value?.action ?: return
         _undo.value = null

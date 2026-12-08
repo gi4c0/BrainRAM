@@ -61,8 +61,10 @@ import androidx.compose.ui.zIndex
 import app.brainram.data.GroupSummary
 import app.brainram.data.ItemCard
 
-/** Colour of each group, by creation order. */
-fun colorsOf(groups: List<GroupSummary>) = groups.withIndex().associate { (i, g) -> g.group.id to groupColor(i) }
+/** Colour of each group, by creation order, so reordering groups keeps their colours. */
+fun colorsOf(groups: List<GroupSummary>) =
+    groups.sortedWith(compareBy({ it.group.createdAt }, { it.group.id }))
+        .withIndex().associate { (i, g) -> g.group.id to groupColor(i) }
 
 /**
  * A feed: cards newest first, or in manual order with long-press drag in a group.

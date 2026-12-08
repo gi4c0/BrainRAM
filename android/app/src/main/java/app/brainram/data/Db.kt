@@ -97,7 +97,7 @@ interface GroupDao {
     @Query(
         """SELECT g.*, (SELECT count(*) FROM item i WHERE i.groupId = g.id AND $ACTIVE) AS activeCount,
              coalesce((SELECT max(i.createdAt) FROM item i WHERE i.groupId = g.id AND i.deletedAt IS NULL), g.createdAt) AS lastUsedAt
-           FROM item_group g WHERE g.deletedAt IS NULL ORDER BY g.createdAt, g.id"""
+           FROM item_group g WHERE g.deletedAt IS NULL ORDER BY g.sortKey, g.id"""
     )
     fun live(): Flow<List<GroupSummary>>
 

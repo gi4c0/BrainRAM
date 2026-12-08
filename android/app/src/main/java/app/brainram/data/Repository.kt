@@ -167,6 +167,13 @@ class Repository(
         true
     }
 
+    /** Places a group between two neighbours in the groups list. */
+    suspend fun reorderGroup(id: String, beforeKey: String?, afterKey: String?) = db.withTransaction {
+        if (beforeKey != null && afterKey != null && beforeKey >= afterKey) return@withTransaction
+        val before = groups.get(id) ?: return@withTransaction
+        write(tables.group, before, before.copy(sortKey = SortKey.between(beforeKey, afterKey)))
+    }
+
     /** Deletes a group; its items move to the Inbox, as the server does. */
     suspend fun deleteGroup(id: String) = db.withTransaction {
         for (item in items.inGroupNow(id)) moveItem(item.id, null)
