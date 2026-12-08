@@ -36,5 +36,23 @@ object CaptureParser {
             }
     }
 
+    /** The group name the first #tag files into, if any. */
+    fun tagOf(input: String): String? = TAG.find(input)?.groupValues?.get(1)
+
+    /**
+     * [input] filed into [name]: the first #tag is replaced, or one appended. A null
+     * [name] removes the first #tag.
+     */
+    fun withTag(input: String, name: String?): String {
+        val m = TAG.find(input)
+        return when {
+            m != null && name != null -> input.replaceRange(m.range, "#$name")
+            m != null -> (input.substring(0, m.range.first).trimEnd(' ') + " " + input.substring(m.range.last + 1).trimStart(' ')).trim(' ')
+            name == null -> input
+            input.isBlank() -> "#$name "
+            else -> input.trimEnd(' ') + " #$name "
+        }
+    }
+
     fun normalize(name: String) = name.trim().lowercase()
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
@@ -43,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
@@ -60,7 +63,9 @@ private data class Suggestion(val name: String, val count: Int?, val color: andr
 
 /**
  * The chat-style capture input: attach, text, Send. Typing `#` suggests existing
- * groups first, so near-duplicates like #film and #films don't appear.
+ * groups first, so near-duplicates like #film and #films don't appear. While the
+ * field has focus, the four most recently used groups (bar [currentGroupId]) sit
+ * above it as one-tap picks.
  */
 @Composable
 fun Composer(
@@ -69,9 +74,11 @@ fun Composer(
     onSend: (String) -> Unit,
     onAttach: (List<Uri>, String) -> Unit,
     modifier: Modifier = Modifier,
+    currentGroupId: String? = null,
 ) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var menu by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val colors = remember(groups) { colorsOf(groups) }
 
@@ -96,6 +103,17 @@ fun Composer(
             .map { Suggestion(it.group.name, it.activeCount, colors[it.group.id]) }
         val exact = groups.any { CaptureParser.normalize(it.group.name) == prefix }
         if (prefix.isNotEmpty() && !exact) matches + Suggestion(tag.second, null, null) else matches
+    }
+
+    val recent = remember(groups, currentGroupId) {
+        groups.filter { it.group.id != currentGroupId }.sortedByDescending { it.lastUsedAt }.take(4)
+    }
+    val filedInto = CaptureParser.tagOf(value.text)?.let(CaptureParser::normalize)
+
+    /** Files into [name], or unfiles when it's the group already chosen. */
+    fun quickPick(name: String) {
+        val text = CaptureParser.withTag(value.text, name.takeIf { CaptureParser.normalize(it) != filedInto })
+        value = TextFieldValue(text, TextRange(text.length))
     }
 
     fun pick(name: String) {
@@ -136,6 +154,27 @@ fun Composer(
                                 Text(itemCount(s.count), style = Br.meta)
                             }
                         }
+                    }
+                }
+            }
+        } else if (focused && recent.isNotEmpty()) {
+            // Accent-tinted, so they don't read as the grey group tags on feed cards.
+            // Full names; past the screen's width the row scrolls.
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (g in recent) {
+                    val on = CaptureParser.normalize(g.group.name) == filedInto
+                    val chip = RoundedCornerShape(16.dp)
+                    Row(
+                        Modifier.clip(chip)
+                            .background(if (on) Br.accent else Br.accentSoft)
+                            .border(1.dp, Br.accent.copy(alpha = if (on) 1f else 0.45f), chip)
+                            .clickable(role = Role.Checkbox, onClickLabel = "File into ${g.group.name}") { quickPick(g.group.name) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(colors[g.group.id] ?: Br.inkMuted))
+                        Text("#${g.group.name}", style = Br.body.copy(color = if (on) Br.accentInk else Br.ink), maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -188,7 +227,7 @@ fun Composer(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { send() }),
                     maxLines = 6,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 22.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 22.dp).onFocusChanged { focused = it.isFocused },
                 )
             }
             IconButton(

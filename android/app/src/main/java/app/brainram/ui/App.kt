@@ -273,6 +273,7 @@ private fun Main(vm: AppViewModel, size: Size, modifier: Modifier) {
                 placeholder = group?.let { "Add to ${it.group.name}…" } ?: "Capture anything…  #group to file it",
                 onSend = vm::capture,
                 onAttach = vm::attach,
+                currentGroupId = group?.group?.id,
                 modifier = Modifier.padding(start = edge, end = edge, top = 8.dp, bottom = 12.dp),
             )
         }

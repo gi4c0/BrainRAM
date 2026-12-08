@@ -47,4 +47,15 @@ class CaptureParserTest {
         assertEquals(0 to "", CaptureParser.tagAt("#", 1))
         assertNull(CaptureParser.tagAt("milk #fi done", 13))
     }
+
+    @Test
+    fun withTagAppendsReplacesAndRemoves() {
+        assertEquals("#films ", CaptureParser.withTag("", "films"))
+        assertEquals("Dune #films ", CaptureParser.withTag("Dune ", "films"))
+        assertEquals("milk #Groceries and eggs", CaptureParser.withTag("milk #films and eggs", "Groceries"))
+        assertEquals("milk and eggs", CaptureParser.withTag("milk #films and eggs", null))
+        assertEquals("Dune", CaptureParser.withTag("#films Dune", null))
+        assertEquals("C# notes", CaptureParser.withTag("C# notes", null))
+        assertEquals("films", CaptureParser.tagOf("Dune #films #later"))
+    }
 }
