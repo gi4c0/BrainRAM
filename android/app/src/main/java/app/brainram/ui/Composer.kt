@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -91,7 +93,6 @@ fun Composer(
         val prefix = CaptureParser.normalize(tag.second)
         val matches = groups.filter { CaptureParser.normalize(it.group.name).contains(prefix) }
             .sortedBy { !CaptureParser.normalize(it.group.name).startsWith(prefix) }
-            .take(5)
             .map { Suggestion(it.group.name, it.activeCount, colors[it.group.id]) }
         val exact = groups.any { CaptureParser.normalize(it.group.name) == prefix }
         if (prefix.isNotEmpty() && !exact) matches + Suggestion(tag.second, null, null) else matches
@@ -118,19 +119,22 @@ fun Composer(
                     .border(1.dp, Br.line, shape).padding(vertical = 6.dp),
             ) {
                 Text("FILE INTO GROUP", style = Br.meta.copy(color = Br.inkFaint), modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                for (s in suggestions) {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { pick(s.name) }.padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        if (s.count == null) {
-                            Icon(Icons.Outlined.Add, null, tint = Br.accent, modifier = Modifier.size(16.dp))
-                            Text("Create group #${s.name}", style = Br.body, modifier = Modifier.weight(1f))
-                        } else {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(s.color ?: Br.inkMuted))
-                            Text("#${s.name}", style = Br.body, modifier = Modifier.weight(1f))
-                            Text(itemCount(s.count), style = Br.meta)
+                // Every match is listed; past ~5 rows the list scrolls.
+                Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                    for (s in suggestions) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { pick(s.name) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (s.count == null) {
+                                Icon(Icons.Outlined.Add, null, tint = Br.accent, modifier = Modifier.size(16.dp))
+                                Text("Create group #${s.name}", style = Br.body, modifier = Modifier.weight(1f))
+                            } else {
+                                Box(Modifier.size(8.dp).clip(CircleShape).background(s.color ?: Br.inkMuted))
+                                Text("#${s.name}", style = Br.body, modifier = Modifier.weight(1f))
+                                Text(itemCount(s.count), style = Br.meta)
+                            }
                         }
                     }
                 }
